@@ -27,12 +27,14 @@
   }
   .widget[data-widget="hero"],
   .widget[data-widget="weather"],
+  .widget[data-widget="provinces"],
   .widget[data-widget="finance"],
   .widget[data-widget="tasks"],
   .widget[data-widget="events"],
   .widget[data-widget="reminders"],
   .widget[data-widget="shopping"],
-  .widget[data-widget="notes"] {
+  .widget[data-widget="notes"],
+  .widget[data-widget="custom"] {
     grid-column: span 12;
   }
 }
@@ -95,6 +97,16 @@
 
   .bottom-nav {
     display: flex;
+  }
+
+  .news-ticker-bar {
+    left: 0;
+    bottom: calc(58px + env(safe-area-inset-bottom));
+    height: 32px;
+  }
+
+  body.has-ticker .view-container {
+    padding-bottom: calc(118px + env(safe-area-inset-bottom));
   }
 
   .card {

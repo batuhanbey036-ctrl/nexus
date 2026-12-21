@@ -31,10 +31,10 @@
               </select>
             </div>
             <div class="form-group full">
-              <label class="form-label">Hava Durumu Şehri (Hızlı Seçim)</label>
+              <label class="form-label">Türkiye İl Seçimi (81 İl)</label>
               <select class="select" id="cityPresetSel">
-                ${app.CITY_PRESETS.map((c) => `<option value="${app.esc(c.name)}" ${settings.city === c.name ? 'selected' : ''}>${app.esc(c.name)}</option>`).join('')}
-                <option value="__custom__" ${!app.CITY_PRESETS.some((c) => c.name === settings.city) ? 'selected' : ''}>Özel Şehir (${app.esc(settings.city)})</option>
+                ${(global.TR_PROVINCES || app.CITY_PRESETS).map((c) => `<option value="${app.esc(c.name)}" ${settings.city === c.name ? 'selected' : ''}>${c.plate ? String(c.plate).padStart(2, '0') + ' - ' : ''}${app.esc(c.name)}</option>`).join('')}
+                <option value="__custom__" ${!(global.TR_PROVINCES || app.CITY_PRESETS).some((c) => c.name === settings.city) ? 'selected' : ''}>Özel Şehir (${app.esc(settings.city)})</option>
               </select>
             </div>
             <div class="form-group">
@@ -47,6 +47,12 @@
                 <input class="input mono" name="lat" id="latInput" type="number" step="0.0001" value="${settings.latitude}" />
                 <input class="input mono" name="lon" id="lonInput" type="number" step="0.0001" value="${settings.longitude}" />
               </div>
+            </div>
+            <div class="form-group full">
+              <label class="flex items-center gap-2" style="cursor:pointer;">
+                <input type="checkbox" name="showNewsTicker" ${settings.showNewsTicker !== false ? 'checked' : ''} />
+                <span>Alt kısımda son dakika haber kayar yazı bandını göster</span>
+              </label>
             </div>
             <div class="form-group full">
               <label class="flex items-center gap-2" style="cursor:pointer;">
@@ -63,9 +69,18 @@
         <!-- Tema & Dashboard -->
         <div class="card">
           <div class="card-header">
-            <h3 class="card-title"><i data-lucide="palette"></i>Tema &amp; Widget Düzeni</h3>
+            <h3 class="card-title"><i data-lucide="palette"></i>Görünüm Modu, Tema &amp; Entegrasyonlar</h3>
           </div>
-          <p class="card-subtitle mb-3">Arayüz vurgu rengini seçin:</p>
+          <p class="card-subtitle mb-2">Arayüz Modu:</p>
+          <div class="swatch-row mb-3">
+            <button class="theme-swatch ${settings.colorMode !== 'light' ? 'active' : ''}" type="button" data-mode-pick="dark">
+              <i data-lucide="moon" style="width:16px;height:16px;"></i> Koyu Mod
+            </button>
+            <button class="theme-swatch ${settings.colorMode === 'light' ? 'active' : ''}" type="button" data-mode-pick="light">
+              <i data-lucide="sun" style="width:16px;height:16px;"></i> Açık Mod
+            </button>
+          </div>
+          <p class="card-subtitle mb-2">Vurgu Rengi:</p>
           <div class="swatch-row mb-4">
             <button class="theme-swatch ${settings.accentTheme === 'cyan' ? 'active' : ''}" type="button" data-theme-pick="cyan">
               <span class="orb" style="background:linear-gradient(135deg,#06b6d4,#3b82f6);"></span> Turkuaz &amp; Mavi
@@ -83,6 +98,28 @@
             <button class="btn" type="button" id="setInstallPwaBtn"><i data-lucide="download"></i>Uygulama Olarak Yükle (PWA)</button>
             <a class="btn" href="./tv.html"><i data-lucide="tv"></i>TV Modunu Aç</a>
           </div>
+          <div class="divider"></div>
+          <form id="integrationsForm" class="form-grid">
+            <div class="form-group full">
+              <label class="form-label">Gemini API Anahtarı (Sesli Asistan için opsiyonel)</label>
+              <input class="input mono" type="password" name="geminiApiKey" value="${app.esc(settings.geminiApiKey || '')}" placeholder="AIza..." />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Gemini Model</label>
+              <select class="select" name="geminiModel">
+                <option value="gemini-2.5-flash" ${settings.geminiModel === 'gemini-2.5-flash' ? 'selected' : ''}>gemini-2.5-flash</option>
+                <option value="gemini-2.0-flash" ${settings.geminiModel === 'gemini-2.0-flash' ? 'selected' : ''}>gemini-2.0-flash</option>
+                <option value="gemini-2.5-pro" ${settings.geminiModel === 'gemini-2.5-pro' ? 'selected' : ''}>gemini-2.5-pro</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Ev Wi-Fi Bridge URL</label>
+              <input class="input mono" name="bridgeUrl" value="${app.esc(settings.bridgeUrl || 'http://localhost:8787')}" />
+            </div>
+            <div class="form-group full">
+              <button class="btn btn-sm btn-primary" type="submit"><i data-lucide="key"></i>Entegrasyonları Kaydet</button>
+            </div>
+          </form>
           <div class="divider"></div>
           <div class="card-subtitle">
             <strong class="text-cyan">Depolama Durumu:</strong> ${app.esc(stats.adapter)} aktif •
@@ -163,7 +200,8 @@
 
     // City preset selector
     document.getElementById('cityPresetSel')?.addEventListener('change', (e) => {
-      const preset = app.CITY_PRESETS.find((c) => c.name === e.target.value);
+      const list = global.TR_PROVINCES || app.CITY_PRESETS;
+      const preset = list.find((c) => c.name === e.target.value);
       if (preset) {
         document.getElementById('cityNameInput').value = preset.name;
         document.getElementById('latInput').value = preset.lat;
@@ -184,12 +222,36 @@
         city: fd.get('city').toString().trim() || 'İstanbul',
         latitude: Number(fd.get('lat')) || 41.0082,
         longitude: Number(fd.get('lon')) || 28.9784,
+        showNewsTicker: fd.get('showNewsTicker') === 'on',
         tvPixelShift: fd.get('tvPixelShift') === 'on',
         apiBaseUrl: document.getElementById('apiBaseInput')?.value.trim() || ''
       });
       localStorage.removeItem('nexus_weather_cache_v1');
+      global.NexusNews?.renderTicker?.(true);
       app.toast('Ayarlar kaydedildi.', 'success');
       app.rerenderCurrent();
+    });
+
+    // Integrations form
+    document.getElementById('integrationsForm')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      SettingsStore.set({
+        geminiApiKey: fd.get('geminiApiKey').toString().trim(),
+        geminiModel: fd.get('geminiModel').toString(),
+        bridgeUrl: fd.get('bridgeUrl').toString().trim()
+      });
+      app.toast('Entegrasyon ayarları kaydedildi.', 'success');
+    });
+
+    // Mode picker (Dark / Light)
+    container.querySelectorAll('[data-mode-pick]').forEach((btn) => {
+      btn.onclick = () => {
+        SettingsStore.set({ colorMode: btn.dataset.modePick });
+        app.applyTheme();
+        app.toast(btn.dataset.modePick === 'light' ? 'Açık moda geçildi.' : 'Koyu moda geçildi.', 'success');
+        app.rerenderCurrent();
+      };
     });
 
     // Theme picker

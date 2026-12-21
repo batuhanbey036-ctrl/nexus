@@ -69,6 +69,7 @@
             <button class="tab-btn ${viewMode === 'week' ? 'active' : ''}" data-cview="week">Hafta</button>
             <button class="tab-btn ${viewMode === 'month' ? 'active' : ''}" data-cview="month">Ay</button>
           </div>
+          <button class="btn btn-sm" type="button" id="calMailSyncBtn"><i data-lucide="mail"></i>Mailden Ekle</button>
           <button class="btn btn-primary btn-sm" type="button" id="calAddEventBtn"><i data-lucide="plus"></i>Etkinlik</button>
         </div>
       </div>
@@ -89,6 +90,7 @@
     });
     document.getElementById('calPrevBtn')?.addEventListener('click', () => shiftCursor(-1));
     document.getElementById('calNextBtn')?.addEventListener('click', () => shiftCursor(1));
+    document.getElementById('calMailSyncBtn')?.addEventListener('click', openMailImportModal);
     document.getElementById('calAddEventBtn')?.addEventListener('click', () => openEventModal(null, toISO(cursorDate)));
 
     const body = document.getElementById('calBody');
@@ -363,5 +365,261 @@
     });
   }
 
-  global.CalendarModule = { render, openEventModal };
+  /* ---------------- Mail / ICS -> Takvim Ayrıştırıcı ---------------- */
+  function extractEventsFromMailText(rawText, subjectHint = '') {
+    const app = global.NexusApp;
+    const text = String(rawText || '');
+    const results = [];
+
+    // 1) .ics formatı algılama (BEGIN:VEVENT)
+    if (text.includes('BEGIN:VEVENT')) {
+      const blocks = text.split('BEGIN:VEVENT').slice(1);
+      for (const blk of blocks) {
+        const endIdx = blk.indexOf('END:VEVENT');
+        const body = endIdx >= 0 ? blk.slice(0, endIdx) : blk;
+        const summary = (body.match(/SUMMARY[^:]*:(.*)/i)?.[1] || subjectHint || 'Takvim Daveti').trim();
+        const dtStart = (body.match(/DTSTART[^:]*:(\d{8})(?:T(\d{4}))?/i));
+        const location = (body.match(/LOCATION[^:]*:(.*)/i)?.[1] || '').trim();
+        if (dtStart) {
+          const y = dtStart[1].slice(0, 4);
+          const m = dtStart[1].slice(4, 6);
+          const d = dtStart[1].slice(6, 8);
+          const hh = dtStart[2] ? dtStart[2].slice(0, 2) : '10';
+          const mm = dtStart[2] ? dtStart[2].slice(2, 4) : '00';
+          results.push({ title: summary, date: `${y}-${m}-${d}`, startTime: `${hh}:${mm}`, location, category: 'Mail' });
+        }
+      }
+      if (results.length) return results;
+    }
+
+    // 2) Doğal dil mail metninden tarih & saat çıkarımı (TR + EN)
+    const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    const monthsMap = {
+      ocak: 1, şubat: 2, mart: 3, nisan: 4, mayıs: 5, haziran: 6,
+      temmuz: 7, ağustos: 8, eylül: 9, ekim: 10, kasım: 11, aralık: 12,
+      jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12
+    };
+
+    const nowYear = new Date().getFullYear();
+    const subject = subjectHint || (text.match(/^(?:Subject|Konu)\s*:\s*(.+)$/im)?.[1] || '').trim();
+
+    for (const line of lines) {
+      let isoDate = null;
+      const isoM = line.match(/(\d{4})-(\d{2})-(\d{2})/);
+      const trNumM = line.match(/(\d{1,2})[./](\d{1,2})[./](\d{4})/);
+      const trWordM = line.match(/(\d{1,2})\s+(ocak|şubat|mart|nisan|mayıs|haziran|temmuz|ağustos|eylül|ekim|kasım|aralık|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)(?:\s+(\d{4}))?/i);
+
+      if (isoM) {
+        isoDate = `${isoM[1]}-${isoM[2]}-${isoM[3]}`;
+      } else if (trNumM) {
+        isoDate = `${trNumM[3]}-${trNumM[2].padStart(2, '0')}-${trNumM[1].padStart(2, '0')}`;
+      } else if (trWordM) {
+        const mon = monthsMap[trWordM[2].toLocaleLowerCase('tr')] || 1;
+        const yr = trWordM[3] || nowYear;
+        isoDate = `${yr}-${String(mon).padStart(2, '0')}-${trWordM[1].padStart(2, '0')}`;
+      } else if (/\byarın\b/i.test(line)) {
+        isoDate = NexusDateUtil.isoDateOffset(1);
+      }
+
+      if (isoDate) {
+        const tm = line.match(/\b([01]?\d|2[0-3])[:.]([0-5]\d)\b/);
+        const startTime = tm ? `${tm[1].padStart(2, '0')}:${tm[2]}` : '10:00';
+        const title = subject || (line.length > 56 ? line.slice(0, 56) + '...' : line);
+        const locM = text.match(/(?:Konum|Yer|Location|Adres)\s*:\s*(.+)/i);
+        results.push({
+          title,
+          date: isoDate,
+          startTime,
+          location: locM ? locM[1].trim() : '',
+          category: 'Mail',
+          description: line
+        });
+      }
+    }
+
+    // Tekilleştir
+    const seen = new Set();
+    return results.filter((r) => {
+      const k = `${r.date}|${r.startTime}|${r.title}`;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+  }
+
+  async function fetchGmailMessages(accessToken) {
+    const listRes = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=10&q=meeting+OR+toplant%C4%B1+OR+randevu+OR+fatura+OR+u%C3%A7u%C5%9F+OR+davet', {
+      headers: { Authorization: `Bearer ${accessToken}` }
+    });
+    if (!listRes.ok) throw new Error(`Gmail API Hatası (${listRes.status})`);
+    const listData = await listRes.json();
+    const msgs = listData.messages || [];
+    const parsedEvents = [];
+
+    for (const m of msgs.slice(0, 6)) {
+      const detailRes = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${m.id}?format=full`, {
+        headers: { Authorization: `Bearer ${accessToken}` }
+      });
+      if (!detailRes.ok) continue;
+      const detail = await detailRes.json();
+      const headers = detail.payload?.headers || [];
+      const subject = headers.find((h) => h.name === 'Subject')?.value || 'Gmail Etkinliği';
+      const snippet = detail.snippet || '';
+      const found = extractEventsFromMailText(`${subject}\n${snippet}`, subject);
+      found.forEach((ev) => parsedEvents.push(ev));
+    }
+    return parsedEvents;
+  }
+
+  function openMailImportModal() {
+    const app = global.NexusApp;
+    const savedClientId = SettingsStore.get('gmailClientId') || '';
+
+    app.openModal({
+      title: 'Mail / Takvim Daveti İçe Aktar',
+      size: 'lg',
+      bodyHtml: `
+        <div class="mb-3" style="padding:12px 14px;border-radius:12px;background:rgba(6,182,212,0.09);border:1px solid var(--border-accent);font-size:12.5px;">
+          <strong>Nasıl çalışır?</strong> Telefon veya bilgisayardaki mail uygulamanızdan aldığınız metni / <code>.eml</code> / <code>.ics</code> dosyasını yükleyip tek tıkla takvime dönüştürebilir veya Gmail Access Token / Client ID ile doğrudan Gmail gelen kutunuzu tarayabilirsiniz.
+        </div>
+
+        <div class="tab-bar mb-3">
+          <button class="tab-btn active" type="button" id="mTabPaste">Metin / .EML / .ICS</button>
+          <button class="tab-btn" type="button" id="mTabGmail">Gmail API Bağlantısı</button>
+        </div>
+
+        <div id="mPanePaste">
+          <div class="form-group mb-3">
+            <label class="form-label">Dosya Yükle (.ics veya .eml)</label>
+            <input class="input" type="file" id="mailFileInput" accept=".ics,.eml,.txt" />
+          </div>
+          <div class="form-group mb-3">
+            <label class="form-label">veya Mail Metnini Yapıştırın</label>
+            <textarea class="textarea" id="mailTextArea" placeholder="Örn: Konu: Diş Hekimi Randevusu&#10;Tarih: 28 Aralık 2026 saat 14:30&#10;Konum: Nişantaşı Klinik"></textarea>
+          </div>
+          <button class="btn btn-primary btn-sm" type="button" id="parseMailBtn"><i data-lucide="sparkles"></i>Tarihleri Tara</button>
+        </div>
+
+        <div id="mPaneGmail" class="hidden">
+          <div class="form-grid mb-3">
+            <div class="form-group full">
+              <label class="form-label">Google OAuth Client ID (Opsiyonel kayıt)</label>
+              <input class="input mono" id="gmailClientIdInput" value="${app.esc(savedClientId)}" placeholder="xxxx.apps.googleusercontent.com" />
+            </div>
+            <div class="form-group full">
+              <label class="form-label">Gmail OAuth Access Token (gmail.readonly)</label>
+              <input class="input mono" id="gmailTokenInput" placeholder="ya29.a0..." />
+              <small class="text-muted">Google OAuth Playground'dan veya kendi uygulamanızdan aldığınız geçici token ile mailleri doğrudan çekebilirsiniz.</small>
+            </div>
+          </div>
+          <button class="btn btn-primary btn-sm" type="button" id="fetchGmailBtn"><i data-lucide="mail-search"></i>Mailleri Çek ve Tara</button>
+        </div>
+
+        <div id="mailParsedList" class="mt-4"></div>
+      `,
+      onOpen: (el) => {
+        const pPaste = el.querySelector('#mPanePaste');
+        const pGmail = el.querySelector('#mPaneGmail');
+        const tPaste = el.querySelector('#mTabPaste');
+        const tGmail = el.querySelector('#mTabGmail');
+        const outEl = el.querySelector('#mailParsedList');
+
+        tPaste.onclick = () => {
+          tPaste.classList.add('active'); tGmail.classList.remove('active');
+          pPaste.classList.remove('hidden'); pGmail.classList.add('hidden');
+        };
+        tGmail.onclick = () => {
+          tGmail.classList.add('active'); tPaste.classList.remove('active');
+          pGmail.classList.remove('hidden'); pPaste.classList.add('hidden');
+        };
+
+        const renderFound = (items) => {
+          if (!items.length) {
+            outEl.innerHTML = '<div class="empty-state" style="padding:16px;"><p>Metinde geçerli bir tarih/etkinlik bulunamadı.</p></div>';
+            return;
+          }
+          outEl.innerHTML = `
+            <div class="flex items-center justify-between mb-2">
+              <strong>Bulunan Etkinlikler (${items.length})</strong>
+              <button class="btn btn-success btn-sm" type="button" id="addAllMailEvBtn"><i data-lucide="calendar-plus"></i>Hepsini Takvime Ekle</button>
+            </div>
+            <div class="list-stack">
+              ${items.map((it, idx) => `
+                <div class="list-item">
+                  <div class="item-body">
+                    <div class="item-title">${app.esc(it.title)}</div>
+                    <div class="item-meta">${app.formatDateTR(it.date)} • ${app.esc(it.startTime)} ${it.location ? `• ${app.esc(it.location)}` : ''}</div>
+                  </div>
+                  <button class="btn btn-primary btn-sm" type="button" data-add-mail-idx="${idx}">Ekle</button>
+                </div>
+              `).join('')}
+            </div>
+          `;
+          app.refreshIcons(outEl);
+
+          const saveOne = async (it) => {
+            await NexusDB.add('events', {
+              title: it.title,
+              date: it.date,
+              startTime: it.startTime || '10:00',
+              endTime: '',
+              category: it.category || 'Mail',
+              color: '#3b82f6',
+              location: it.location || '',
+              description: it.description || 'Mail üzerinden içe aktarıldı'
+            });
+          };
+
+          outEl.querySelectorAll('[data-add-mail-idx]').forEach((b) => {
+            b.onclick = async () => {
+              await saveOne(items[Number(b.dataset.addMailIdx)]);
+              b.disabled = true;
+              b.textContent = 'Eklendi ✓';
+              app.toast('Etkinlik takvime eklendi.', 'success');
+              app.rerenderCurrent();
+            };
+          });
+
+          outEl.querySelector('#addAllMailEvBtn').onclick = async () => {
+            for (const it of items) await saveOne(it);
+            app.closeModal();
+            app.toast(`${items.length} etkinlik takvime eklendi.`, 'success');
+            app.rerenderCurrent();
+          };
+        };
+
+        el.querySelector('#mailFileInput').addEventListener('change', async (e) => {
+          const f = e.target.files?.[0];
+          if (!f) return;
+          const txt = await f.text();
+          el.querySelector('#mailTextArea').value = txt;
+          renderFound(extractEventsFromMailText(txt));
+        });
+
+        el.querySelector('#parseMailBtn').onclick = () => {
+          const txt = el.querySelector('#mailTextArea').value;
+          renderFound(extractEventsFromMailText(txt));
+        };
+
+        el.querySelector('#fetchGmailBtn').onclick = async () => {
+          const cid = el.querySelector('#gmailClientIdInput').value.trim();
+          const token = el.querySelector('#gmailTokenInput').value.trim();
+          if (cid) SettingsStore.set({ gmailClientId: cid });
+          if (!token) {
+            app.toast('Lütfen Gmail Access Token girin.', 'warning');
+            return;
+          }
+          try {
+            outEl.innerHTML = '<p class="text-muted">Gmail taranıyor...</p>';
+            const items = await fetchGmailMessages(token);
+            renderFound(items);
+          } catch (err) {
+            outEl.innerHTML = `<p class="text-rose">${app.esc(err.message)}</p>`;
+          }
+        };
+      }
+    });
+  }
+
+  global.CalendarModule = { render, openEventModal, openMailImportModal };
 })(window);

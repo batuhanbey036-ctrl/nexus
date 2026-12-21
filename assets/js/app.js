@@ -12,6 +12,7 @@
     home:      { title: 'Ev Yönetimi', subtitle: 'Alışveriş, envanter, stok, garanti ve bakım kayıtları', module: 'HomeModule' },
     vehicle:   { title: 'Araç Takibi', subtitle: 'Kilometre, bakım geçmişi, lastik, muayene ve sigorta', module: 'VehicleModule' },
     notes:     { title: 'Notlar', subtitle: 'Hızlı notlar, kategoriler, etiketler ve sabitleme', module: 'NotesModule' },
+    network:   { title: 'Wi-Fi & Cihazlar', subtitle: 'Ev ağı cihazları, uzaktan kapatma ve ekran izleme', module: 'NetworkModule' },
     settings:  { title: 'Ayarlar & Yedekleme', subtitle: 'Görünüm, JSON/CSV yedekleme, demo veri ve PWA', module: 'SettingsModule' }
   };
 
@@ -369,7 +370,9 @@
 
   function applyTheme() {
     const theme = SettingsStore.get('accentTheme') || 'cyan';
+    const mode = SettingsStore.get('colorMode') || 'dark';
     document.documentElement.setAttribute('data-theme', theme);
+    document.documentElement.setAttribute('data-mode', mode);
   }
 
   /* ---------------- Router ---------------- */
@@ -520,11 +523,28 @@
     const sidebar = document.getElementById('sidebar');
     if (SettingsStore.get('sidebarCollapsed')) {
       sidebar?.classList.add('collapsed');
+      document.body.classList.add('sidebar-collapsed');
     }
 
     document.getElementById('sidebarCollapseBtn')?.addEventListener('click', () => {
       const collapsed = sidebar.classList.toggle('collapsed');
+      document.body.classList.toggle('sidebar-collapsed', collapsed);
       SettingsStore.set({ sidebarCollapsed: collapsed });
+    });
+
+    document.getElementById('voiceAssistantBtn')?.addEventListener('click', () => {
+      global.NexusAssistant?.openAssistantModal?.();
+    });
+
+    document.getElementById('themeModeBtn')?.addEventListener('click', () => {
+      const next = SettingsStore.get('colorMode') === 'light' ? 'dark' : 'light';
+      SettingsStore.set({ colorMode: next });
+      applyTheme();
+      toast(next === 'light' ? 'Açık moda geçildi.' : 'Koyu moda geçildi.', 'info');
+    });
+
+    document.getElementById('newsTickerLabelBtn')?.addEventListener('click', () => {
+      global.NexusNews?.openNewsModal?.();
     });
 
     document.getElementById('mobileMenuBtn')?.addEventListener('click', () => {
@@ -562,6 +582,7 @@
 
     const initialRoute = location.hash.replace('#', '');
     await navigate(ROUTES[initialRoute] ? initialRoute : 'dashboard', { updateHash: false });
+    global.NexusNews?.renderTicker?.();
   }
 
   global.NexusApp = {

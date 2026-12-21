@@ -72,6 +72,10 @@
           <i data-lucide="sticky-note"></i>
           <span class="nav-label">Notlar</span>
         </button>
+        <button class="nav-item" data-route="network" type="button">
+          <i data-lucide="wifi"></i>
+          <span class="nav-label">Wi-Fi &amp; Cihazlar</span>
+        </button>
 
         <div class="sidebar-section-title">Sistem</div>
         <button class="nav-item" data-route="settings" type="button">
@@ -120,6 +124,12 @@
             <i data-lucide="download"></i>
             Yükle
           </button>
+          <button class="icon-btn" id="voiceAssistantBtn" type="button" title="Gemini Sesli Asistan">
+            <i data-lucide="mic"></i>
+          </button>
+          <button class="icon-btn" id="themeModeBtn" type="button" title="Koyu / Açık Mod Değiştir">
+            <i data-lucide="sun-moon"></i>
+          </button>
           <span class="live-mini-clock" id="topbarClock">--:--:--</span>
           <button class="btn btn-primary btn-sm" id="quickAddBtn" type="button">
             <i data-lucide="plus"></i>
@@ -134,6 +144,17 @@
           <p>NEXUS yükleniyor...</p>
         </div>
       </main>
+    </div>
+  </div>
+
+  <!-- Breaking News Ticker -->
+  <div class="news-ticker-bar hidden" id="newsTickerBar" aria-label="Son dakika haberleri">
+    <button class="ticker-label" id="newsTickerLabelBtn" type="button" style="border:none;cursor:pointer;" title="Haber akışını aç">
+      <span class="ticker-dot"></span>
+      <span>SON DAKİKA</span>
+    </button>
+    <div class="ticker-track-wrap">
+      <div class="ticker-track" id="newsTickerTrack"></div>
     </div>
   </div>
 
@@ -170,8 +191,11 @@
   <script src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js" defer></script>
 
   <!-- NEXUS Core & Modules -->
+  <script src="./assets/js/provinces.js" defer></script>
   <script src="./assets/js/database.js" defer></script>
   <script src="./assets/js/app.js" defer></script>
+  <script src="./assets/js/news.js" defer></script>
+  <script src="./assets/js/assistant.js" defer></script>
   <script src="./assets/js/dashboard.js" defer></script>
   <script src="./assets/js/finance.js" defer></script>
   <script src="./assets/js/tasks.js" defer></script>
@@ -179,6 +203,7 @@
   <script src="./assets/js/home.js" defer></script>
   <script src="./assets/js/vehicle.js" defer></script>
   <script src="./assets/js/notes.js" defer></script>
+  <script src="./assets/js/network.js" defer></script>
   <script src="./assets/js/settings.js" defer></script>
 </body>
 </html>

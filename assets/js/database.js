@@ -30,19 +30,23 @@
     'vehicles',
     'vehicleLogs',
     'notes',
-    'reminders'
+    'reminders',
+    'customWidgets',
+    'devices'
   ];
 
   const DEFAULT_WIDGET_ORDER = [
     'hero',
-    'summary',
     'weather',
+    'provinces',
+    'summary',
     'finance',
     'tasks',
     'events',
     'reminders',
     'shopping',
-    'notes'
+    'notes',
+    'custom'
   ];
 
   const DEFAULT_SETTINGS = {
@@ -52,13 +56,21 @@
     city: 'İstanbul',
     latitude: 41.0082,
     longitude: 28.9784,
+    colorMode: 'dark',
     accentTheme: 'cyan',
+    uiScale: 'auto',
     widgetOrder: DEFAULT_WIDGET_ORDER.slice(),
     hiddenWidgets: [],
     seeded: false,
     demoActive: false,
     tvShowSeconds: true,
     tvPixelShift: true,
+    showNewsTicker: true,
+    newsCategory: 'gundem',
+    geminiApiKey: '',
+    geminiModel: 'gemini-2.5-flash',
+    gmailClientId: '',
+    bridgeUrl: 'http://localhost:8787',
     apiBaseUrl: '',
     sidebarCollapsed: false
   };
@@ -512,6 +524,81 @@
         { id: 'rem_2', title: 'Robot süpürge garanti bitiş kontrolü', date: isoDateOffset(5), time: '18:00', category: 'Ev', priority: 'medium', done: false },
         { id: 'rem_3', title: 'Elektrik ve internet faturalarını kontrol et', date: isoDateOffset(0), time: '21:00', category: 'Finans', priority: 'high', done: false },
         { id: 'rem_4', title: 'Su içme & kısa mola hatırlatması', date: isoDateOffset(0), time: '16:30', category: 'Sağlık', priority: 'low', done: false }
+      ],
+      customWidgets: [
+        {
+          id: 'cw_1',
+          title: 'Yaz Tatili Geri Sayım',
+          type: 'countdown',
+          targetDate: isoDateOffset(120),
+          value: 'Hedef: Antalya & Kaş',
+          color: '#06b6d4',
+          icon: 'plane'
+        },
+        {
+          id: 'cw_2',
+          title: 'Günlük Su Hedefi',
+          type: 'counter',
+          current: 5,
+          target: 8,
+          unit: 'Bardak',
+          color: '#3b82f6',
+          icon: 'droplets'
+        }
+      ],
+      devices: [
+        {
+          id: 'dev_1',
+          name: 'Çalışma PC (Windows 11)',
+          type: 'pc',
+          ip: '192.168.1.42',
+          mac: 'A4:BB:6D:12:9F:01',
+          os: 'Windows 11 Pro',
+          online: true,
+          supportsPowerOff: true,
+          supportsScreen: true,
+          cpu: 24,
+          ram: 58,
+          notes: 'Ana geliştirme bilgisayarı (Demo)'
+        },
+        {
+          id: 'dev_2',
+          name: 'Salon Smart TV (OLED 55")',
+          type: 'tv',
+          ip: '192.168.1.68',
+          mac: '00:E0:4C:36:11:4A',
+          os: 'webOS / Android TV',
+          online: true,
+          supportsPowerOff: true,
+          supportsScreen: false,
+          notes: 'Wi-Fi 5GHz bağlı (Demo)'
+        },
+        {
+          id: 'dev_3',
+          name: 'Ev Sunucusu / Raspberry Pi',
+          type: 'server',
+          ip: '192.168.1.10',
+          mac: 'DC:A6:32:7E:21:99',
+          os: 'Debian Linux',
+          online: true,
+          supportsPowerOff: true,
+          supportsScreen: true,
+          cpu: 12,
+          ram: 41,
+          notes: 'NEXUS Bridge & Pi-hole (Demo)'
+        },
+        {
+          id: 'dev_4',
+          name: 'Kaan Telefon',
+          type: 'phone',
+          ip: '192.168.1.105',
+          mac: 'F8:FF:C2:08:77:B2',
+          os: 'Android / iOS',
+          online: true,
+          supportsPowerOff: false,
+          supportsScreen: false,
+          notes: 'Mobil istemci (Demo)'
+        }
       ]
     };
   }

@@ -8,13 +8,15 @@
   const WIDGET_LABELS = {
     hero: { label: 'Saat, Tarih & Karşılama', icon: 'clock' },
     weather: { label: 'Hava Durumu', icon: 'cloud-sun' },
+    provinces: { label: 'Türkiye 81 İl Veri Merkezi', icon: 'map' },
     summary: { label: 'Günün Özeti', icon: 'activity' },
     finance: { label: 'Aylık Gelir & Gider', icon: 'wallet' },
     tasks: { label: 'Bugünkü Görevler', icon: 'check-square' },
     events: { label: 'Yaklaşan Etkinlikler', icon: 'calendar-days' },
     reminders: { label: 'Hatırlatmalar', icon: 'bell' },
     shopping: { label: 'Alışveriş Listesi', icon: 'shopping-cart' },
-    notes: { label: 'Hızlı Notlar', icon: 'sticky-note' }
+    notes: { label: 'Hızlı Notlar', icon: 'sticky-note' },
+    custom: { label: 'Özel Widget\'larım', icon: 'sparkles' }
   };
 
   let editMode = false;
@@ -25,14 +27,15 @@
     const today = NexusDateUtil.isoDateOffset(0);
     const curMonth = app.currentMonthKey();
 
-    const [tasks, events, transactions, notes, shopping, reminders, inventory] = await Promise.all([
+    const [tasks, events, transactions, notes, shopping, reminders, inventory, customWidgets] = await Promise.all([
       NexusDB.list('tasks'),
       NexusDB.list('events'),
       NexusDB.list('transactions'),
       NexusDB.list('notes'),
       NexusDB.list('shopping'),
       NexusDB.list('reminders'),
-      NexusDB.list('inventory')
+      NexusDB.list('inventory'),
+      NexusDB.list('customWidgets')
     ]);
 
     const todayTasks = tasks
@@ -127,6 +130,41 @@
           </div>
         </div>
       `,
+
+      provinces: () => {
+        const provs = global.TR_PROVINCES || [];
+        return `
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title"><i data-lucide="map"></i>Türkiye 81 İl Anlık Veri &amp; Hava Durumu</h3>
+                <p class="card-subtitle">Tüm 81 ilden birini seçerek ana şehir yapın veya anlık hava durumunu sorgulayın</p>
+              </div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <select class="select" id="dashProvinceSelect" style="width:200px;padding:7px 11px;">
+                  ${provs.map((p) => `<option value="${p.plate}" ${p.name === settings.city ? 'selected' : ''}>${String(p.plate).padStart(2, '0')} - ${app.esc(p.name)}</option>`).join('')}
+                </select>
+                <button class="btn btn-primary btn-sm" type="button" id="fetchAllMajorProvBtn"><i data-lucide="cloud-download"></i>Büyükşehirleri Çek</button>
+              </div>
+            </div>
+            <div class="province-pill-grid" id="provinceQuickGrid">
+              ${[34, 6, 35, 16, 7, 1, 42, 61].map((pl) => {
+                const p = provs.find((x) => x.plate === pl);
+                if (!p) return '';
+                return `
+                  <div class="province-mini-card ${p.name === settings.city ? 'active' : ''}" data-pick-prov="${p.plate}">
+                    <div>
+                      <div style="font-size:11px;color:var(--text-muted);">Plaka ${String(p.plate).padStart(2, '0')}</div>
+                      <strong style="font-size:13.5px;">${app.esc(p.name)}</strong>
+                    </div>
+                    <span class="mono text-cyan" data-prov-temp="${p.plate}" style="font-weight:700;font-size:15px;">--°</span>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      },
 
       summary: () => `
         <div class="summary-strip">
@@ -229,6 +267,7 @@
                     </div>
                   </div>
                   <span class="badge ${pm.cls}">${pm.label}</span>
+                  <button class="icon-btn sm" type="button" data-edit-dash-task="${app.esc(t.id)}" title="Düzenle"><i data-lucide="pencil"></i></button>
                 </div>
               `;
             }).join('') : '<div class="empty-state" style="padding:18px;"><i data-lucide="party-popper"></i><p>Bugün için bekleyen görev yok!</p></div>'}
@@ -282,6 +321,7 @@
                     </div>
                   </div>
                   <span class="badge ${pm.cls}">${pm.label}</span>
+                  <button class="icon-btn sm" type="button" data-edit-rem="${app.esc(r.id)}" title="Düzenle"><i data-lucide="pencil"></i></button>
                   <button class="icon-btn sm" type="button" data-del-rem="${app.esc(r.id)}" title="Sil"><i data-lucide="trash-2"></i></button>
                 </div>
               `;
@@ -344,6 +384,56 @@
               </div>
             `).join('') : '<div class="empty-state"><p>Henüz not eklenmedi.</p></div>'}
           </div>
+        </div>
+      `,
+
+      custom: () => `
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title"><i data-lucide="sparkles"></i>Özel Widget'larım</h3>
+              <p class="card-subtitle">Kendi sayaç, geri sayım veya bilgi kartlarınızı ekleyin</p>
+            </div>
+            <button class="btn btn-primary btn-sm" type="button" id="addCustomWidgetBtn"><i data-lucide="plus"></i>Widget Ekle</button>
+          </div>
+          ${customWidgets.length ? `
+            <div class="custom-widget-grid">
+              ${customWidgets.map((cw) => {
+                let bodyContent = '';
+                if (cw.type === 'countdown') {
+                  const days = app.daysUntil(cw.targetDate);
+                  bodyContent = `
+                    <div class="mono text-cyan" style="font-size:26px;font-weight:700;">${days === null ? '—' : days >= 0 ? `${days} gün` : `${Math.abs(days)} gün geçti`}</div>
+                    <div class="text-muted" style="font-size:12px;">${app.esc(cw.value || '')} • ${app.formatDateTR(cw.targetDate)}</div>
+                  `;
+                } else if (cw.type === 'counter') {
+                  const pct = cw.target ? Math.min(100, Math.round((Number(cw.current || 0) / Number(cw.target)) * 100)) : 0;
+                  bodyContent = `
+                    <div class="flex items-center justify-between gap-2 my-1">
+                      <button class="icon-btn sm" type="button" data-cw-step="${app.esc(cw.id)}" data-delta="-1">-</button>
+                      <strong class="mono" style="font-size:20px;">${cw.current || 0}${cw.target ? ` / ${cw.target}` : ''} <small class="text-muted">${app.esc(cw.unit || '')}</small></strong>
+                      <button class="icon-btn sm" type="button" data-cw-step="${app.esc(cw.id)}" data-delta="1">+</button>
+                    </div>
+                    ${cw.target ? `<div class="progress mt-2"><div class="progress-bar" style="width:${pct}%;background:${app.esc(cw.color || '#06b6d4')};"></div></div>` : ''}
+                  `;
+                } else {
+                  bodyContent = `<div style="font-size:13px;color:var(--text-secondary);white-space:pre-wrap;">${app.esc(cw.value || '')}</div>`;
+                }
+                return `
+                  <div class="list-item" style="flex-direction:column;align-items:stretch;border-top:3px solid ${app.esc(cw.color || '#06b6d4')};">
+                    <div class="flex items-center justify-between gap-2">
+                      <strong style="font-size:13.5px;">${app.esc(cw.title)}</strong>
+                      <div class="flex gap-1" style="gap:4px;">
+                        <button class="icon-btn sm" type="button" data-cw-edit="${app.esc(cw.id)}"><i data-lucide="pencil"></i></button>
+                        <button class="icon-btn sm" type="button" data-cw-del="${app.esc(cw.id)}"><i data-lucide="trash-2"></i></button>
+                      </div>
+                    </div>
+                    ${bodyContent}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          ` : '<div class="empty-state" style="padding:18px;"><p>Henüz özel widget eklemediniz.</p></div>'}
         </div>
       `
     };
@@ -523,6 +613,18 @@
 
     // Reminders
     document.getElementById('dashAddReminderBtn')?.addEventListener('click', () => openReminderModal());
+    container.querySelectorAll('[data-edit-dash-task]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const t = await NexusDB.get('tasks', btn.dataset.editDashTask);
+        if (t) global.TasksModule?.openTaskModal?.(t);
+      });
+    });
+    container.querySelectorAll('[data-edit-rem]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const r = await NexusDB.get('reminders', btn.dataset.editRem);
+        if (r) openReminderModal(r);
+      });
+    });
     container.querySelectorAll('[data-toggle-rem]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const rem = await NexusDB.get('reminders', btn.dataset.toggleRem);
@@ -549,6 +651,60 @@
       loadWeatherUI(false);
       document.getElementById('refreshWeatherBtn')?.addEventListener('click', () => loadWeatherUI(true));
     }
+
+    // 81 Provinces widget events
+    if (!hidden.has('provinces')) {
+      const selectProv = async (plateNum) => {
+        const p = (global.TR_PROVINCES || []).find((x) => x.plate === Number(plateNum));
+        if (!p) return;
+        SettingsStore.set({ city: p.name, latitude: p.lat, longitude: p.lon });
+        localStorage.removeItem('nexus_weather_cache_v1');
+        app.toast(`${p.name} seçildi, hava durumu güncelleniyor...`, 'info');
+        app.rerenderCurrent();
+      };
+      document.getElementById('dashProvinceSelect')?.addEventListener('change', (e) => selectProv(e.target.value));
+      container.querySelectorAll('[data-pick-prov]').forEach((card) => {
+        card.addEventListener('click', () => selectProv(card.dataset.pickProv));
+      });
+      document.getElementById('fetchAllMajorProvBtn')?.addEventListener('click', async () => {
+        const plates = [34, 6, 35, 16, 7, 1, 42, 61];
+        const provs = (global.TR_PROVINCES || []).filter((p) => plates.includes(p.plate));
+        for (const p of provs) {
+          try {
+            const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&current=temperature_2m`);
+            const j = await res.json();
+            const el = container.querySelector(`[data-prov-temp="${p.plate}"]`);
+            if (el && j.current) el.textContent = `${Math.round(j.current.temperature_2m)}°`;
+          } catch {}
+        }
+        app.toast('Büyükşehir sıcaklıkları güncellendi.', 'success');
+      });
+    }
+
+    // Custom widgets events
+    document.getElementById('addCustomWidgetBtn')?.addEventListener('click', () => openCustomWidgetModal());
+    container.querySelectorAll('[data-cw-step]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const cw = await NexusDB.get('customWidgets', btn.dataset.cwStep);
+        if (!cw) return;
+        const nextVal = Math.max(0, Number(cw.current || 0) + Number(btn.dataset.delta));
+        await NexusDB.update('customWidgets', { ...cw, current: nextVal });
+        app.rerenderCurrent();
+      });
+    });
+    container.querySelectorAll('[data-cw-edit]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const cw = await NexusDB.get('customWidgets', btn.dataset.cwEdit);
+        if (cw) openCustomWidgetModal(cw);
+      });
+    });
+    container.querySelectorAll('[data-cw-del]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        await NexusDB.remove('customWidgets', btn.dataset.cwDel);
+        app.toast('Özel widget silindi.', 'info');
+        app.rerenderCurrent();
+      });
+    });
 
     // Finance mini chart (6 months)
     if (!hidden.has('finance')) {
@@ -753,5 +909,76 @@
     });
   }
 
-  global.DashboardModule = { render, openReminderModal, openWidgetManagerModal };
+  function openCustomWidgetModal(existing = null) {
+    const app = global.NexusApp;
+    const isEdit = Boolean(existing);
+    app.openModal({
+      title: isEdit ? 'Özel Widget Düzenle' : 'Yeni Özel Widget Ekle',
+      bodyHtml: `
+        <form id="cwForm" class="form-grid">
+          <div class="form-group full">
+            <label class="form-label">Widget Başlığı *</label>
+            <input class="input" name="title" value="${app.esc(existing?.title || '')}" placeholder="Örn: Su Takibi, Sınav Geri Sayım" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Tip</label>
+            <select class="select" name="type" id="cwTypeSel">
+              <option value="counter" ${existing?.type === 'counter' ? 'selected' : ''}>Sayaç (+ / -)</option>
+              <option value="countdown" ${existing?.type === 'countdown' ? 'selected' : ''}>Geri Sayım (Tarih)</option>
+              <option value="text" ${existing?.type === 'text' ? 'selected' : ''}>Bilgi / Hedef Kartı</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Renk</label>
+            <input class="input" type="color" name="color" value="${app.esc(existing?.color || '#06b6d4')}" style="height:42px;padding:4px;" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Hedef Tarih (Geri Sayım için)</label>
+            <input class="input" type="date" name="targetDate" value="${app.esc(existing?.targetDate || NexusDateUtil.isoDateOffset(30))}" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Birim (Sayaç için)</label>
+            <input class="input" name="unit" value="${app.esc(existing?.unit || 'Adet')}" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Mevcut Değer</label>
+            <input class="input" type="number" name="current" value="${app.esc(existing?.current ?? 0)}" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Hedef Değer</label>
+            <input class="input" type="number" name="target" value="${app.esc(existing?.target ?? 10)}" />
+          </div>
+          <div class="form-group full">
+            <label class="form-label">Açıklama / Metin</label>
+            <textarea class="textarea" name="value" style="min-height:66px;">${app.esc(existing?.value || '')}</textarea>
+          </div>
+        </form>
+      `,
+      footerHtml: `<button class="btn" type="button" data-modal-close>Vazgeç</button><button class="btn btn-primary" type="submit" form="cwForm">${isEdit ? 'Güncelle' : 'Ekle'}</button>`,
+      onOpen: (el) => {
+        el.querySelector('#cwForm').onsubmit = async (e) => {
+          e.preventDefault();
+          const fd = new FormData(e.target);
+          const payload = {
+            title: fd.get('title').toString().trim(),
+            type: fd.get('type').toString(),
+            color: fd.get('color').toString(),
+            targetDate: fd.get('targetDate').toString(),
+            unit: fd.get('unit').toString().trim(),
+            current: Number(fd.get('current') || 0),
+            target: Number(fd.get('target') || 0),
+            value: fd.get('value').toString().trim()
+          };
+          if (!payload.title) return;
+          if (isEdit) await NexusDB.update('customWidgets', { ...existing, ...payload });
+          else await NexusDB.add('customWidgets', payload);
+          app.closeModal();
+          app.toast(isEdit ? 'Widget güncellendi.' : 'Özel widget eklendi.', 'success');
+          app.rerenderCurrent();
+        };
+      }
+    });
+  }
+
+  global.DashboardModule = { render, openReminderModal, openWidgetManagerModal, openCustomWidgetModal };
 })(window);
