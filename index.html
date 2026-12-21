@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="tr" data-theme="cyan">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#06b6d4" />
+  <meta name="description" content="NEXUS – Your Life. One Dashboard. Finans, görevler, takvim, ev, araç ve notlar için modern kişisel yaşam yönetim paneli." />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="NEXUS" />
+
+  <title>NEXUS – Personal Life Dashboard</title>
+
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="32x32" href="./assets/icons/favicon-32.png" />
+  <link rel="icon" type="image/svg+xml" href="./assets/icons/icon.svg" />
+  <link rel="apple-touch-icon" href="./assets/icons/apple-touch-icon.png" />
+
+  <!-- Fonts (Offline durumunda sistem fontlarına otomatik düşer) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Styles -->
+  <link rel="stylesheet" href="./assets/css/style.css" />
+  <link rel="stylesheet" href="./assets/css/responsive.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar" id="sidebar" aria-label="Ana menü">
+      <div class="brand">
+        <div class="brand-logo">
+          <img src="./assets/icons/icon.svg" alt="NEXUS Logo" />
+        </div>
+        <div class="brand-text">
+          <span class="brand-name">NEXUS</span>
+          <span class="brand-slogan">Your Life. One Dashboard.</span>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav" id="sidebarNav">
+        <div class="sidebar-section-title">Ana Panel</div>
+        <button class="nav-item active" data-route="dashboard" type="button">
+          <i data-lucide="layout-dashboard"></i>
+          <span class="nav-label">Genel Bakış</span>
+        </button>
+
+        <div class="sidebar-section-title">Yaşam Modülleri</div>
+        <button class="nav-item" data-route="finance" type="button">
+          <i data-lucide="wallet"></i>
+          <span class="nav-label">Finans</span>
+        </button>
+        <button class="nav-item" data-route="tasks" type="button">
+          <i data-lucide="check-square"></i>
+          <span class="nav-label">Görevler</span>
+          <span class="nav-badge hidden" id="navTaskBadge">0</span>
+        </button>
+        <button class="nav-item" data-route="calendar" type="button">
+          <i data-lucide="calendar-days"></i>
+          <span class="nav-label">Takvim</span>
+        </button>
+        <button class="nav-item" data-route="home" type="button">
+          <i data-lucide="home"></i>
+          <span class="nav-label">Ev Yönetimi</span>
+        </button>
+        <button class="nav-item" data-route="vehicle" type="button">
+          <i data-lucide="car"></i>
+          <span class="nav-label">Araç Takibi</span>
+        </button>
+        <button class="nav-item" data-route="notes" type="button">
+          <i data-lucide="sticky-note"></i>
+          <span class="nav-label">Notlar</span>
+        </button>
+
+        <div class="sidebar-section-title">Sistem</div>
+        <button class="nav-item" data-route="settings" type="button">
+          <i data-lucide="settings"></i>
+          <span class="nav-label">Ayarlar &amp; Yedek</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <a href="./tv.html" class="tv-link-btn" title="Geniş ekran TV Modu">
+          <i data-lucide="tv"></i>
+          <span class="sidebar-footer-text">TV Modunu Aç</span>
+        </a>
+        <button class="btn btn-ghost btn-sm sidebar-collapse-btn" id="sidebarCollapseBtn" type="button" title="Menüyü daralt">
+          <i data-lucide="panel-left-close"></i>
+          <span class="sidebar-footer-text">Daralt</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Mobile Backdrop -->
+    <div class="mobile-backdrop" id="mobileBackdrop"></div>
+
+    <!-- Main Area -->
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn mobile-menu-btn" id="mobileMenuBtn" type="button" aria-label="Menüyü aç">
+            <i data-lucide="menu"></i>
+          </button>
+          <div class="page-title-group">
+            <h1 id="pageTitle">Genel Bakış</h1>
+            <p id="pageSubtitle">Your Life. One Dashboard.</p>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <span class="offline-pill" id="offlinePill">
+            <i data-lucide="wifi-off" style="width:13px;height:13px;"></i>
+            Çevrimdışı
+          </span>
+          <button class="demo-pill hidden" id="demoPill" type="button" title="Demo verileri yönetmek için tıkla">
+            Demo Veri <span class="demo-pill-text-long">Aktif</span>
+          </button>
+          <button class="btn btn-sm hidden" id="installPwaBtn" type="button">
+            <i data-lucide="download"></i>
+            Yükle
+          </button>
+          <span class="live-mini-clock" id="topbarClock">--:--:--</span>
+          <button class="btn btn-primary btn-sm" id="quickAddBtn" type="button">
+            <i data-lucide="plus"></i>
+            <span class="hide-xs">Hızlı Ekle</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="view-container" id="viewContainer">
+        <!-- Modül içeriği JavaScript tarafından dinamik olarak yüklenir -->
+        <div class="empty-state">
+          <p>NEXUS yükleniyor...</p>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="bottom-nav" id="bottomNav" aria-label="Mobil alt navigasyon">
+    <button class="bottom-nav-item active" data-route="dashboard" type="button">
+      <i data-lucide="layout-dashboard"></i>
+      <span>Panel</span>
+    </button>
+    <button class="bottom-nav-item" data-route="finance" type="button">
+      <i data-lucide="wallet"></i>
+      <span>Finans</span>
+    </button>
+    <button class="bottom-nav-item" data-route="tasks" type="button">
+      <i data-lucide="check-square"></i>
+      <span>Görevler</span>
+    </button>
+    <button class="bottom-nav-item" data-route="home" type="button">
+      <i data-lucide="shopping-cart"></i>
+      <span>Ev</span>
+    </button>
+    <button class="bottom-nav-item" data-route="notes" type="button">
+      <i data-lucide="sticky-note"></i>
+      <span>Notlar</span>
+    </button>
+  </nav>
+
+  <!-- Modal & Toast Roots -->
+  <div id="modalRoot"></div>
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <!-- Libraries (CDN - SW tarafından ilk yüklemeden sonra önbelleğe alınır) -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js" defer></script>
+
+  <!-- NEXUS Core & Modules -->
+  <script src="./assets/js/database.js" defer></script>
+  <script src="./assets/js/app.js" defer></script>
+  <script src="./assets/js/dashboard.js" defer></script>
+  <script src="./assets/js/finance.js" defer></script>
+  <script src="./assets/js/tasks.js" defer></script>
+  <script src="./assets/js/calendar.js" defer></script>
+  <script src="./assets/js/home.js" defer></script>
+  <script src="./assets/js/vehicle.js" defer></script>
+  <script src="./assets/js/notes.js" defer></script>
+  <script src="./assets/js/settings.js" defer></script>
+</body>
+</html>

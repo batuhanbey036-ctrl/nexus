@@ -1,0 +1,286 @@
+/**
+ * NEXUS – Settings, Backup, Restore & Architecture Panel (settings.js)
+ */
+(function (global) {
+  'use strict';
+
+  async function render(container) {
+    const app = global.NexusApp;
+    const settings = SettingsStore.getAll();
+    const stats = await NexusDB.getStorageStats();
+    const usedMB = stats.estimate?.usage ? (stats.estimate.usage / (1024 * 1024)).toFixed(2) : '—';
+
+    container.innerHTML = `
+      <div class="grid-2 mb-4">
+        <!-- Profil & Görünüm -->
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title"><i data-lucide="user-cog"></i>Profil &amp; Bölge Ayarları</h3>
+          </div>
+          <form id="settingsForm" class="form-grid">
+            <div class="form-group">
+              <label class="form-label">Kullanıcı Adı</label>
+              <input class="input" name="userName" value="${app.esc(settings.userName || '')}" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Para Birimi</label>
+              <select class="select" name="currency">
+                <option value="TRY" ${settings.currency === 'TRY' ? 'selected' : ''}>₺ Türk Lirası (TRY)</option>
+                <option value="USD" ${settings.currency === 'USD' ? 'selected' : ''}>$ ABD Doları (USD)</option>
+                <option value="EUR" ${settings.currency === 'EUR' ? 'selected' : ''}>€ Euro (EUR)</option>
+              </select>
+            </div>
+            <div class="form-group full">
+              <label class="form-label">Hava Durumu Şehri (Hızlı Seçim)</label>
+              <select class="select" id="cityPresetSel">
+                ${app.CITY_PRESETS.map((c) => `<option value="${app.esc(c.name)}" ${settings.city === c.name ? 'selected' : ''}>${app.esc(c.name)}</option>`).join('')}
+                <option value="__custom__" ${!app.CITY_PRESETS.some((c) => c.name === settings.city) ? 'selected' : ''}>Özel Şehir (${app.esc(settings.city)})</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Şehir Adı</label>
+              <input class="input" name="city" id="cityNameInput" value="${app.esc(settings.city || '')}" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Koordinatlar (Enlem / Boylam)</label>
+              <div class="flex gap-2">
+                <input class="input mono" name="lat" id="latInput" type="number" step="0.0001" value="${settings.latitude}" />
+                <input class="input mono" name="lon" id="lonInput" type="number" step="0.0001" value="${settings.longitude}" />
+              </div>
+            </div>
+            <div class="form-group full">
+              <label class="flex items-center gap-2" style="cursor:pointer;">
+                <input type="checkbox" name="tvPixelShift" ${settings.tvPixelShift ? 'checked' : ''} />
+                <span>TV Modu OLED ekran yanma koruması (hafif piksel kaydırma)</span>
+              </label>
+            </div>
+            <div class="form-group full">
+              <button class="btn btn-primary" type="submit"><i data-lucide="save"></i>Ayarları Kaydet</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Tema & Dashboard -->
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title"><i data-lucide="palette"></i>Tema &amp; Widget Düzeni</h3>
+          </div>
+          <p class="card-subtitle mb-3">Arayüz vurgu rengini seçin:</p>
+          <div class="swatch-row mb-4">
+            <button class="theme-swatch ${settings.accentTheme === 'cyan' ? 'active' : ''}" type="button" data-theme-pick="cyan">
+              <span class="orb" style="background:linear-gradient(135deg,#06b6d4,#3b82f6);"></span> Turkuaz &amp; Mavi
+            </button>
+            <button class="theme-swatch ${settings.accentTheme === 'emerald' ? 'active' : ''}" type="button" data-theme-pick="emerald">
+              <span class="orb" style="background:linear-gradient(135deg,#10b981,#06b6d4);"></span> Zümrüt &amp; Turkuaz
+            </button>
+            <button class="theme-swatch ${settings.accentTheme === 'sapphire' ? 'active' : ''}" type="button" data-theme-pick="sapphire">
+              <span class="orb" style="background:linear-gradient(135deg,#3b82f6,#8b5cf6);"></span> Safir &amp; Mor
+            </button>
+          </div>
+          <div class="divider"></div>
+          <div class="flex flex-wrap gap-2">
+            <button class="btn" type="button" id="openWmFromSetBtn"><i data-lucide="sliders-horizontal"></i>Widget Gizle / Sırala</button>
+            <button class="btn" type="button" id="setInstallPwaBtn"><i data-lucide="download"></i>Uygulama Olarak Yükle (PWA)</button>
+            <a class="btn" href="./tv.html"><i data-lucide="tv"></i>TV Modunu Aç</a>
+          </div>
+          <div class="divider"></div>
+          <div class="card-subtitle">
+            <strong class="text-cyan">Depolama Durumu:</strong> ${app.esc(stats.adapter)} aktif •
+            <strong>${stats.total}</strong> toplam kayıt • Tahmini alan: <strong>${usedMB} MB</strong>
+          </div>
+          ${settings.demoActive ? `
+            <div class="mt-3" style="padding:12px 14px;border-radius:12px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.35);font-size:12.5px;color:#fcd34d;">
+              <strong>Demo Veri Aktif:</strong> Şu an gösterilen örnek veriler ilk kurulumda otomatik eklendi. Aşağıdaki butonlardan tümünü temizleyip kendi verilerinizle başlayabilirsiniz.
+            </div>
+          ` : ''}
+        </div>
+      </div>
+
+      <div class="grid-2 mb-4">
+        <!-- Yedekleme & Geri Yükleme -->
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title"><i data-lucide="hard-drive-download"></i>JSON Yedekleme &amp; Geri Yükleme</h3>
+          </div>
+          <p class="card-subtitle mb-3">Tüm modüllerdeki verilerinizi ve ayarlarınızı tek bir JSON dosyası olarak dışa aktarın veya geri yükleyin.</p>
+          <div class="flex flex-wrap gap-2 mb-4">
+            <button class="btn btn-primary" type="button" id="exportJsonBtn"><i data-lucide="download"></i>JSON Yedeği İndir</button>
+            <label class="btn" style="cursor:pointer;">
+              <i data-lucide="upload"></i>JSON Geri Yükle
+              <input type="file" id="importJsonInput" accept="application/json,.json" hidden />
+            </label>
+          </div>
+          <div class="divider"></div>
+          <p class="card-subtitle mb-2"><strong>CSV Dışa Aktarma (Excel Uyumlu)</strong></p>
+          <div class="flex flex-wrap gap-2">
+            ${[
+              ['transactions', 'Finans'],
+              ['tasks', 'Görevler'],
+              ['events', 'Takvim'],
+              ['shopping', 'Alışveriş'],
+              ['inventory', 'Envanter'],
+              ['vehicleLogs', 'Araç Kayıtları'],
+              ['notes', 'Notlar']
+            ].map(([st, lbl]) => `<button class="btn btn-sm" type="button" data-csv-store="${st}"><i data-lucide="file-spreadsheet"></i>${lbl}</button>`).join('')}
+          </div>
+        </div>
+
+        <!-- Veri Yönetimi & Gelecek Backend -->
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title"><i data-lucide="database"></i>Veri Yönetimi &amp; Mimari</h3>
+          </div>
+          <p class="card-subtitle mb-3">Demo verileri yeniden yükleyebilir veya tüm tarayıcı verilerini temizleyebilirsiniz.</p>
+          <div class="flex flex-wrap gap-2 mb-4">
+            <button class="btn" type="button" id="reloadDemoBtn"><i data-lucide="sparkles"></i>Demo Verileri Yükle</button>
+            <button class="btn btn-danger" type="button" id="wipeAllBtn"><i data-lucide="trash-2"></i>Tüm Verileri Sil</button>
+          </div>
+          <div class="divider"></div>
+          <div style="font-size:12.5px;color:var(--text-secondary);line-height:1.6;">
+            <strong class="text-cyan">Gelecek Backend Hazırlığı:</strong><br/>
+            <code>assets/js/database.js</code> dosyası <strong>Adapter Pattern</strong> ile tasarlanmıştır.
+            İlk sürümde <code>IndexedDBAdapter</code> aktiftir. İleride <strong>C# ASP.NET Core Web API</strong> veya
+            <strong>Supabase</strong> bağlandığında arayüz kodları değişmeden yalnızca
+            <code>NexusDB.setAdapter(new NexusAdapters.RemoteApiAdapter(url))</code> çağrısı yeterlidir.
+          </div>
+          <div class="form-group mt-3">
+            <label class="form-label">Gelecek API URL (Opsiyonel Not)</label>
+            <input class="input mono" id="apiBaseInput" value="${app.esc(settings.apiBaseUrl || '')}" placeholder="https://api.orneksite.com/api/v1" />
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3 class="card-title"><i data-lucide="bar-chart-horizontal"></i>IndexedDB Kayıt Dağılımı</h3>
+          <span class="badge cyan">${stats.total} toplam kayıt</span>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          ${Object.entries(stats.counts).map(([k, v]) => `<span class="badge">${app.esc(k)}: <strong>${v}</strong></span>`).join('')}
+        </div>
+      </div>
+    `;
+
+    // City preset selector
+    document.getElementById('cityPresetSel')?.addEventListener('change', (e) => {
+      const preset = app.CITY_PRESETS.find((c) => c.name === e.target.value);
+      if (preset) {
+        document.getElementById('cityNameInput').value = preset.name;
+        document.getElementById('latInput').value = preset.lat;
+        document.getElementById('lonInput').value = preset.lon;
+      }
+    });
+
+    // Save settings
+    document.getElementById('settingsForm')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const cur = fd.get('currency').toString();
+      const symMap = { TRY: '₺', USD: '$', EUR: '€' };
+      SettingsStore.set({
+        userName: fd.get('userName').toString().trim() || 'Kullanıcı',
+        currency: cur,
+        currencySymbol: symMap[cur] || '₺',
+        city: fd.get('city').toString().trim() || 'İstanbul',
+        latitude: Number(fd.get('lat')) || 41.0082,
+        longitude: Number(fd.get('lon')) || 28.9784,
+        tvPixelShift: fd.get('tvPixelShift') === 'on',
+        apiBaseUrl: document.getElementById('apiBaseInput')?.value.trim() || ''
+      });
+      localStorage.removeItem('nexus_weather_cache_v1');
+      app.toast('Ayarlar kaydedildi.', 'success');
+      app.rerenderCurrent();
+    });
+
+    // Theme picker
+    container.querySelectorAll('[data-theme-pick]').forEach((btn) => {
+      btn.onclick = () => {
+        SettingsStore.set({ accentTheme: btn.dataset.themePick });
+        app.applyTheme();
+        app.toast('Tema güncellendi.', 'success');
+        app.rerenderCurrent();
+      };
+    });
+
+    document.getElementById('openWmFromSetBtn')?.addEventListener('click', () => global.DashboardModule?.openWidgetManagerModal?.());
+    document.getElementById('setInstallPwaBtn')?.addEventListener('click', () => app.triggerInstall());
+
+    // JSON Export
+    document.getElementById('exportJsonBtn')?.addEventListener('click', async () => {
+      const payload = await NexusDB.exportAll();
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `nexus-yedek-${NexusDateUtil.isoDateOffset(0)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      app.toast('JSON yedeği indirildi.', 'success');
+    });
+
+    // JSON Import
+    document.getElementById('importJsonInput')?.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const payload = JSON.parse(text);
+        const ok = await app.confirmDialog({
+          title: 'JSON Yedeğini Geri Yükle',
+          message: `"${file.name}" dosyasındaki veriler mevcut tarayıcı verilerinin üzerine yazılacak. Devam edilsin mi?`,
+          confirmText: 'Geri Yükle',
+          danger: false
+        });
+        if (!ok) return;
+        await NexusDB.importAll(payload, { mode: 'replace' });
+        app.applyTheme();
+        app.toast('Yedek başarıyla geri yüklendi!', 'success');
+        app.rerenderCurrent();
+      } catch (err) {
+        app.toast(`Yedek okunamadı: ${err.message}`, 'error', 4500);
+      } finally {
+        e.target.value = '';
+      }
+    });
+
+    // CSV buttons
+    container.querySelectorAll('[data-csv-store]').forEach((btn) => {
+      btn.onclick = async () => {
+        const store = btn.dataset.csvStore;
+        const c = await NexusDB.downloadCSV(store);
+        app.toast(`${store}: ${c} kayıt CSV olarak indirildi.`, 'success');
+      };
+    });
+
+    // Demo & Wipe
+    document.getElementById('reloadDemoBtn')?.addEventListener('click', async () => {
+      const ok = await app.confirmDialog({
+        title: 'Demo Verileri Yükle',
+        message: 'Mevcut veriler temizlenip örnek demo verileri yeniden yüklensin mi?',
+        confirmText: 'Demo Yükle',
+        danger: false
+      });
+      if (!ok) return;
+      await NexusDB.loadDemoData();
+      app.toast('Demo verileri yüklendi.', 'success');
+      app.rerenderCurrent();
+    });
+
+    document.getElementById('wipeAllBtn')?.addEventListener('click', async () => {
+      const ok = await app.confirmDialog({
+        title: 'Tüm Verileri Kalıcı Sil',
+        message: 'IndexedDB içindeki tüm kayıtlar silinecek. Önce JSON yedeği almanız önerilir!',
+        confirmText: 'Hepsini Sil',
+        danger: true
+      });
+      if (!ok) return;
+      await NexusDB.wipeAllData();
+      app.toast('Tüm veriler temizlendi. Temiz bir başlangıç hazır.', 'info');
+      app.rerenderCurrent();
+    });
+  }
+
+  global.SettingsModule = { render };
+})(window);

@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#03050a" />
+  <title>NEXUS – TV Modu</title>
+
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="32x32" href="./assets/icons/favicon-32.png" />
+  <link rel="icon" type="image/svg+xml" href="./assets/icons/icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="./assets/css/tv.css" />
+</head>
+<body>
+  <div class="tv-stage" id="tvStage">
+    <!-- Top Header -->
+    <header class="tv-header">
+      <div class="tv-brand">
+        <div class="tv-logo"><img src="./assets/icons/icon.svg" alt="NEXUS Logo" /></div>
+        <div>
+          <div class="tv-brand-name">NEXUS</div>
+          <div class="tv-brand-sub">Your Life. One Dashboard. • TV MODE</div>
+        </div>
+      </div>
+
+      <div class="tv-header-actions">
+        <button class="tv-btn" id="tvRefreshBtn" data-tv-focusable="true" data-col="0" type="button">
+          <i data-lucide="refresh-cw"></i>
+          <span>Yenile</span>
+        </button>
+        <button class="tv-btn" id="tvFullscreenBtn" data-tv-focusable="true" data-col="1" type="button">
+          <i data-lucide="maximize-2"></i>
+          <span>Tam Ekran</span>
+        </button>
+        <a class="tv-btn" id="tvBackBtn" href="./index.html" data-tv-focusable="true" data-col="2">
+          <i data-lucide="layout-dashboard"></i>
+          <span>Panele Dön</span>
+        </a>
+      </div>
+    </header>
+
+    <!-- Main 16:9 Grid -->
+    <main class="tv-grid">
+      <!-- Big Clock & Date -->
+      <section class="tv-card tv-hero" aria-label="Saat ve tarih">
+        <div class="tv-clock" id="tvClock">--:--<span class="tv-clock-sec">--</span></div>
+        <div class="tv-date" id="tvDate">Yükleniyor...</div>
+      </section>
+
+      <!-- Weather -->
+      <section class="tv-card tv-weather" aria-label="Hava durumu">
+        <div class="tv-weather-top">
+          <div>
+            <div class="tv-weather-city" id="tvWeatherCity">İstanbul</div>
+            <div class="tv-weather-temp" id="tvWeatherTemp">--°</div>
+            <div class="tv-weather-desc" id="tvWeatherDesc">Yükleniyor...</div>
+          </div>
+          <div class="tv-weather-icon" id="tvWeatherIcon">
+            <i data-lucide="cloud-sun"></i>
+          </div>
+        </div>
+        <div class="tv-weather-meta">
+          <span>Hissedilen <strong id="tvFeels">--°</strong></span>
+          <span>Nem <strong id="tvHum">--%</strong></span>
+          <span>Rüzgar <strong id="tvWind">-- km/s</strong></span>
+        </div>
+      </section>
+
+      <!-- Today's Tasks -->
+      <section class="tv-card" data-panel="tasks" aria-label="Günün görevleri">
+        <h2 class="tv-card-title">
+          <span class="tv-card-title-left"><i data-lucide="check-square"></i>Günün Görevleri</span>
+          <span class="tv-count" id="tvTasksCount">0</span>
+        </h2>
+        <div class="tv-list" id="tvTasksList"></div>
+      </section>
+
+      <!-- Calendar / Upcoming Events -->
+      <section class="tv-card" data-panel="events" aria-label="Takvim etkinlikleri">
+        <h2 class="tv-card-title">
+          <span class="tv-card-title-left"><i data-lucide="calendar-days"></i>Takvim</span>
+          <span class="tv-count" id="tvEventsCount">0</span>
+        </h2>
+        <div class="tv-list" id="tvEventsList"></div>
+      </section>
+
+      <!-- Reminders + Shopping Split Column -->
+      <div class="tv-split-col">
+        <section class="tv-card" data-panel="reminders" aria-label="Hatırlatmalar">
+          <h2 class="tv-card-title">
+            <span class="tv-card-title-left"><i data-lucide="bell"></i>Hatırlatmalar</span>
+            <span class="tv-count" id="tvRemCount">0</span>
+          </h2>
+          <div class="tv-list" id="tvRemList"></div>
+        </section>
+
+        <section class="tv-card" data-panel="shopping" aria-label="Alışveriş listesi">
+          <h2 class="tv-card-title">
+            <span class="tv-card-title-left"><i data-lucide="shopping-cart"></i>Alışveriş</span>
+            <span class="tv-count" id="tvShopCount">0</span>
+          </h2>
+          <div class="tv-list" id="tvShopList"></div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Bottom Remote Hint Bar -->
+    <footer class="tv-footer">
+      <div class="tv-hints">
+        <span><span class="tv-kbd">↑↓←→</span>Gezin</span>
+        <span><span class="tv-kbd">OK / Enter</span>Tamamla</span>
+        <span><span class="tv-kbd">F</span>Tam Ekran</span>
+        <span><span class="tv-kbd">R</span>Yenile</span>
+        <span><span class="tv-kbd">ESC</span>Panel</span>
+      </div>
+      <div id="tvStatusText">Veriler IndexedDB üzerinden anlık okunuyor</div>
+    </footer>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js" defer></script>
+  <script src="./assets/js/database.js" defer></script>
+  <script src="./assets/js/tv.js" defer></script>
+</body>
+</html>

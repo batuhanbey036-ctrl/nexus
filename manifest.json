@@ -1,0 +1,62 @@
+{
+  "name": "NEXUS – Personal Life Dashboard",
+  "short_name": "NEXUS",
+  "description": "Your Life. One Dashboard. Finans, görev, takvim, ev, araç ve notlar için kişisel yaşam yönetim paneli.",
+  "lang": "tr",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#06080d",
+  "theme_color": "#06b6d4",
+  "categories": ["productivity", "lifestyle", "finance", "utilities"],
+  "icons": [
+    {
+      "src": "./assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "./assets/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "TV Modu",
+      "short_name": "TV",
+      "description": "Geniş ekran TV gösterge panelini aç",
+      "url": "./tv.html",
+      "icons": [{ "src": "./assets/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Görevler",
+      "short_name": "Görevler",
+      "description": "Günlük görev ve ajanda",
+      "url": "./index.html#tasks",
+      "icons": [{ "src": "./assets/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Finans",
+      "short_name": "Finans",
+      "description": "Gelir, gider ve bütçe yönetimi",
+      "url": "./index.html#finance",
+      "icons": [{ "src": "./assets/icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}
