@@ -2,7 +2,7 @@
  * NEXUS – Service Worker (sw.js)
  * GitHub Pages alt dizin (subpath) uyumlu, tam çevrimdışı önbellekleme.
  */
-const CACHE_VERSION = 'nexus-v2.0.0';
+const CACHE_VERSION = 'nexus-v3.0.0';
 
 const CORE_ASSETS = [
   './',
@@ -14,6 +14,7 @@ const CORE_ASSETS = [
   './assets/css/tv.css',
   './assets/js/provinces.js',
   './assets/js/database.js',
+  './assets/js/supabase-sync.js',
   './assets/js/app.js',
   './assets/js/news.js',
   './assets/js/assistant.js',
@@ -24,6 +25,7 @@ const CORE_ASSETS = [
   './assets/js/home.js',
   './assets/js/vehicle.js',
   './assets/js/notes.js',
+  './assets/js/documents.js',
   './assets/js/network.js',
   './assets/js/settings.js',
   './assets/js/tv.js',

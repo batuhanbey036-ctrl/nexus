@@ -56,6 +56,12 @@
             </div>
             <div class="form-group full">
               <label class="flex items-center gap-2" style="cursor:pointer;">
+                <input type="checkbox" name="reducedMotion" ${settings.reducedMotion ? 'checked' : ''} />
+                <span>Azaltılmış Hareket (Reduced Motion – animasyonları minimize et)</span>
+              </label>
+            </div>
+            <div class="form-group full">
+              <label class="flex items-center gap-2" style="cursor:pointer;">
                 <input type="checkbox" name="tvPixelShift" ${settings.tvPixelShift ? 'checked' : ''} />
                 <span>TV Modu OLED ekran yanma koruması (hafif piksel kaydırma)</span>
               </label>
@@ -187,6 +193,56 @@
         </div>
       </div>
 
+      <div class="card mb-4">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title"><i data-lucide="cloud"></i>Supabase Bulut Senkronizasyonu, Auth &amp; Realtime</h3>
+            <p class="card-subtitle">Yapılandırılmazsa uygulama yerel IndexedDB modunda çalışır. Kaynak kodunda gizli anahtar tutulmaz; yalnızca public Anon Key kullanın ve <code>supabase/schema.sql</code> ile RLS'yi etkinleştirin.</p>
+          </div>
+          <span class="badge ${global.NexusSupabase?.getSession?.() ? 'emerald' : ''}">
+            ${global.NexusSupabase?.getSession?.() ? 'Oturum Açık' : 'Yerel Mod'}
+          </span>
+        </div>
+
+        <div class="grid-2">
+          <form id="supabaseConfigForm" class="form-grid">
+            <div class="form-group full">
+              <label class="form-label">Supabase Project URL</label>
+              <input class="input mono" name="supabaseUrl" value="${app.esc(settings.supabaseUrl || '')}" placeholder="https://xxxx.supabase.co" />
+            </div>
+            <div class="form-group full">
+              <label class="form-label">Supabase Public Anon / Publishable Key</label>
+              <input class="input mono" type="password" name="supabaseAnonKey" value="${app.esc(settings.supabaseAnonKey || '')}" placeholder="eyJhbGciOi..." />
+            </div>
+            <div class="form-group full">
+              <button class="btn btn-sm btn-primary" type="submit"><i data-lucide="save"></i>Supabase Ayarını Kaydet</button>
+            </div>
+          </form>
+
+          <div>
+            ${global.NexusSupabase?.getSession?.() ? `
+              <div class="mb-3" style="padding:12px;border-radius:12px;background:rgba(34,197,94,0.12);border:1px solid rgba(34,197,94,0.3);">
+                <strong>Bağlı Kullanıcı:</strong> ${app.esc(global.NexusSupabase.getSession().user?.email || 'Kullanıcı')}
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button class="btn btn-primary btn-sm" type="button" id="sbPushBtn"><i data-lucide="cloud-upload"></i>Verileri Buluta Gönder</button>
+                <button class="btn btn-sm" type="button" id="sbPullBtn"><i data-lucide="cloud-download"></i>Buluttan İndir</button>
+                <button class="btn btn-danger btn-sm" type="button" id="sbLogoutBtn"><i data-lucide="log-out"></i>Çıkış Yap</button>
+              </div>
+            ` : `
+              <form id="supabaseAuthForm" class="form-grid">
+                <div class="form-group full"><label class="form-label">E-posta</label><input class="input" type="email" name="email" placeholder="ornek@mail.com" required /></div>
+                <div class="form-group full"><label class="form-label">Şifre</label><input class="input" type="password" name="password" placeholder="••••••" required /></div>
+                <div class="form-group full flex gap-2" style="flex-direction:row;">
+                  <button class="btn btn-primary btn-sm" type="submit" data-auth-act="signin">Giriş Yap</button>
+                  <button class="btn btn-sm" type="button" id="sbSignUpBtn">Kayıt Ol</button>
+                </div>
+              </form>
+            `}
+          </div>
+        </div>
+      </div>
+
       <div class="card">
         <div class="card-header">
           <h3 class="card-title"><i data-lucide="bar-chart-horizontal"></i>IndexedDB Kayıt Dağılımı</h3>
@@ -223,10 +279,12 @@
         latitude: Number(fd.get('lat')) || 41.0082,
         longitude: Number(fd.get('lon')) || 28.9784,
         showNewsTicker: fd.get('showNewsTicker') === 'on',
+        reducedMotion: fd.get('reducedMotion') === 'on',
         tvPixelShift: fd.get('tvPixelShift') === 'on',
         apiBaseUrl: document.getElementById('apiBaseInput')?.value.trim() || ''
       });
       localStorage.removeItem('nexus_weather_cache_v1');
+      app.applyTheme();
       global.NexusNews?.renderTicker?.(true);
       app.toast('Ayarlar kaydedildi.', 'success');
       app.rerenderCurrent();
@@ -341,6 +399,68 @@
       await NexusDB.wipeAllData();
       app.toast('Tüm veriler temizlendi. Temiz bir başlangıç hazır.', 'info');
       app.rerenderCurrent();
+    });
+
+    // Supabase Config & Auth
+    document.getElementById('supabaseConfigForm')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      SettingsStore.set({
+        supabaseUrl: fd.get('supabaseUrl').toString().trim(),
+        supabaseAnonKey: fd.get('supabaseAnonKey').toString().trim()
+      });
+      app.toast('Supabase bağlantı ayarları kaydedildi.', 'success');
+      app.rerenderCurrent();
+    });
+
+    document.getElementById('supabaseAuthForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      try {
+        await global.NexusSupabase.signIn(fd.get('email').toString().trim(), fd.get('password').toString());
+        app.toast('Supabase oturumu açıldı!', 'success');
+        app.rerenderCurrent();
+      } catch (err) {
+        app.toast(err.message, 'error', 4500);
+      }
+    });
+
+    document.getElementById('sbSignUpBtn')?.addEventListener('click', async () => {
+      const form = document.getElementById('supabaseAuthForm');
+      if (!form) return;
+      const fd = new FormData(form);
+      try {
+        await global.NexusSupabase.signUp(fd.get('email').toString().trim(), fd.get('password').toString());
+        app.toast('Kayıt başarılı! E-posta onayı gerekiyorsa gelen kutunuzu kontrol edin.', 'success', 5000);
+        app.rerenderCurrent();
+      } catch (err) {
+        app.toast(err.message, 'error', 4500);
+      }
+    });
+
+    document.getElementById('sbLogoutBtn')?.addEventListener('click', async () => {
+      await global.NexusSupabase.signOut();
+      app.toast('Supabase oturumu kapatıldı.', 'info');
+      app.rerenderCurrent();
+    });
+
+    document.getElementById('sbPushBtn')?.addEventListener('click', async () => {
+      try {
+        const count = await global.NexusSupabase.pushLocalToCloud();
+        app.toast(`${count} kayıt Supabase bulutuna senkronize edildi.`, 'success');
+      } catch (err) {
+        app.toast(err.message, 'error', 4500);
+      }
+    });
+
+    document.getElementById('sbPullBtn')?.addEventListener('click', async () => {
+      try {
+        const count = await global.NexusSupabase.pullCloudToLocal();
+        app.toast(`${count} kayıt buluttan indirildi.`, 'success');
+        app.rerenderCurrent();
+      } catch (err) {
+        app.toast(err.message, 'error', 4500);
+      }
     });
   }
 

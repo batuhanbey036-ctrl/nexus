@@ -12,8 +12,9 @@
     home:      { title: 'Ev Yönetimi', subtitle: 'Alışveriş, envanter, stok, garanti ve bakım kayıtları', module: 'HomeModule' },
     vehicle:   { title: 'Araç Takibi', subtitle: 'Kilometre, bakım geçmişi, lastik, muayene ve sigorta', module: 'VehicleModule' },
     notes:     { title: 'Notlar', subtitle: 'Hızlı notlar, kategoriler, etiketler ve sabitleme', module: 'NotesModule' },
+    documents: { title: 'Belgeler & Kasa', subtitle: 'Kimlik, sözleşme, poliçe ve kişisel belge yönetimi', module: 'DocumentsModule' },
     network:   { title: 'Wi-Fi & Cihazlar', subtitle: 'Ev ağı cihazları, uzaktan kapatma ve ekran izleme', module: 'NetworkModule' },
-    settings:  { title: 'Ayarlar & Yedekleme', subtitle: 'Görünüm, JSON/CSV yedekleme, demo veri ve PWA', module: 'SettingsModule' }
+    settings:  { title: 'Ayarlar & Yedekleme', subtitle: 'Görünüm, Supabase bulut, JSON/CSV yedek ve PWA', module: 'SettingsModule' }
   };
 
   const TR_DAYS = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
@@ -371,8 +372,10 @@
   function applyTheme() {
     const theme = SettingsStore.get('accentTheme') || 'cyan';
     const mode = SettingsStore.get('colorMode') || 'dark';
+    const reduced = Boolean(SettingsStore.get('reducedMotion'));
     document.documentElement.setAttribute('data-theme', theme);
     document.documentElement.setAttribute('data-mode', mode);
+    document.documentElement.setAttribute('data-reduced-motion', reduced ? 'true' : 'false');
   }
 
   /* ---------------- Router ---------------- */
@@ -547,6 +550,15 @@
       global.NexusNews?.openNewsModal?.();
     });
 
+    document.getElementById('cmdPaletteBtn')?.addEventListener('click', openCommandPalette);
+
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        openCommandPalette();
+      }
+    });
+
     document.getElementById('mobileMenuBtn')?.addEventListener('click', () => {
       sidebar?.classList.toggle('mobile-open');
     });
@@ -583,6 +595,117 @@
     const initialRoute = location.hash.replace('#', '');
     await navigate(ROUTES[initialRoute] ? initialRoute : 'dashboard', { updateHash: false });
     global.NexusNews?.renderTicker?.();
+  }
+
+  /* ---------------- Raycast / Linear Tarzı Command Palette (Ctrl+K) ---------------- */
+  function openCommandPalette() {
+    closeModal();
+    const root = document.getElementById('modalRoot');
+    if (!root) return;
+
+    const commands = [
+      ...Object.entries(ROUTES).map(([route, meta]) => ({
+        label: `Git: ${meta.title}`,
+        hint: meta.subtitle,
+        kbd: 'Sayfa',
+        run: () => navigate(route)
+      })),
+      { label: 'Hızlı Ekle: Yeni Görev', hint: 'Görev oluştur', kbd: 'İşlem', run: () => global.TasksModule?.openTaskModal?.() },
+      { label: 'Hızlı Ekle: Gelir / Gider', hint: 'Finans kaydı ekle', kbd: 'İşlem', run: () => global.FinanceModule?.openTransactionModal?.() },
+      { label: 'Hızlı Ekle: Takvim Etkinliği', hint: 'Etkinlik planla', kbd: 'İşlem', run: () => global.CalendarModule?.openEventModal?.() },
+      { label: 'Hızlı Ekle: Mailden Takvime Aktar', hint: '.ics / .eml / Gmail', kbd: 'Mail', run: () => global.CalendarModule?.openMailImportModal?.() },
+      { label: 'Hızlı Ekle: Yeni Belge', hint: 'Belgeler kasasına ekle', kbd: 'Kasa', run: () => global.DocumentsModule?.openDocModal?.() },
+      { label: 'Aç: Gemini Sesli Asistan', hint: 'Sesle veya yazıyla komut ver', kbd: 'AI', run: () => global.NexusAssistant?.openAssistantModal?.() },
+      {
+        label: 'Görünüm: Koyu / Açık Mod Değiştir',
+        hint: 'Tema modunu anında değiştir',
+        kbd: 'Tema',
+        run: () => {
+          const next = SettingsStore.get('colorMode') === 'light' ? 'dark' : 'light';
+          SettingsStore.set({ colorMode: next });
+          applyTheme();
+          toast(next === 'light' ? 'Açık moda geçildi.' : 'Koyu moda geçildi.', 'info');
+        }
+      },
+      { label: 'Aç: TV Modu (Geniş Ekran)', hint: 'tv.html arayüzüne geç', kbd: 'TV', run: () => { location.href = './tv.html'; } }
+    ];
+
+    const backdrop = document.createElement('div');
+    backdrop.className = 'modal-backdrop';
+    backdrop.innerHTML = `
+      <div class="cmd-palette-box" role="dialog" aria-modal="true" aria-label="Komut Paleti">
+        <div class="cmd-input-wrap">
+          <i data-lucide="search" style="width:18px;height:18px;color:var(--accent-1-bright);"></i>
+          <input class="cmd-input" id="cmdSearchInput" placeholder="Modül veya komut ara... (Esc ile kapat)" autofocus />
+          <span class="kbd-chip">ESC</span>
+        </div>
+        <div class="cmd-list" id="cmdList"></div>
+      </div>
+    `;
+    root.appendChild(backdrop);
+    refreshIcons(backdrop);
+
+    const inputEl = backdrop.querySelector('#cmdSearchInput');
+    const listEl = backdrop.querySelector('#cmdList');
+    let selectedIdx = 0;
+
+    const renderList = (q = '') => {
+      const filtered = commands.filter((c) => `${c.label} ${c.hint} ${c.kbd}`.toLowerCase().includes(q.toLowerCase()));
+      selectedIdx = Math.max(0, Math.min(selectedIdx, filtered.length - 1));
+      listEl.innerHTML = filtered.length ? filtered.map((c, idx) => `
+        <button class="cmd-item ${idx === selectedIdx ? 'selected' : ''}" type="button" data-cmd-idx="${idx}">
+          <div>
+            <div style="font-weight:600;">${esc(c.label)}</div>
+            <div style="font-size:11.5px;color:var(--text-muted);">${esc(c.hint)}</div>
+          </div>
+          <span class="kbd-chip">${esc(c.kbd)}</span>
+        </button>
+      `).join('') : '<div class="empty-state" style="padding:20px;"><p>Eşleşen komut yok.</p></div>';
+
+      listEl.querySelectorAll('[data-cmd-idx]').forEach((b) => {
+        b.onclick = () => {
+          const cmd = filtered[Number(b.dataset.cmdIdx)];
+          closeModal();
+          cmd?.run();
+        };
+      });
+    };
+
+    renderList('');
+    inputEl.focus();
+    inputEl.addEventListener('input', () => {
+      selectedIdx = 0;
+      renderList(inputEl.value);
+    });
+    inputEl.addEventListener('keydown', (e) => {
+      const filtered = commands.filter((c) => `${c.label} ${c.hint} ${c.kbd}`.toLowerCase().includes(inputEl.value.toLowerCase()));
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        selectedIdx = (selectedIdx + 1) % Math.max(1, filtered.length);
+        renderList(inputEl.value);
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        selectedIdx = (selectedIdx - 1 + Math.max(1, filtered.length)) % Math.max(1, filtered.length);
+        renderList(inputEl.value);
+      } else if (e.key === 'Enter' && filtered[selectedIdx]) {
+        e.preventDefault();
+        const cmd = filtered[selectedIdx];
+        closeModal();
+        cmd.run();
+      }
+    });
+
+    backdrop.addEventListener('click', (e) => {
+      if (e.target === backdrop) closeModal();
+    });
+    const escH = (e) => {
+      if (e.key === 'Escape') {
+        closeModal();
+        document.removeEventListener('keydown', escH);
+      }
+    };
+    document.addEventListener('keydown', escH);
+    backdrop._escHandler = escH;
   }
 
   global.NexusApp = {

@@ -72,6 +72,10 @@
           <i data-lucide="sticky-note"></i>
           <span class="nav-label">Notlar</span>
         </button>
+        <button class="nav-item" data-route="documents" type="button">
+          <i data-lucide="folder-lock"></i>
+          <span class="nav-label">Belgeler &amp; Kasa</span>
+        </button>
         <button class="nav-item" data-route="network" type="button">
           <i data-lucide="wifi"></i>
           <span class="nav-label">Wi-Fi &amp; Cihazlar</span>
@@ -123,6 +127,10 @@
           <button class="btn btn-sm hidden" id="installPwaBtn" type="button">
             <i data-lucide="download"></i>
             Yükle
+          </button>
+          <button class="btn btn-sm" id="cmdPaletteBtn" type="button" title="Komut Paleti (Ctrl+K)">
+            <i data-lucide="command"></i>
+            <span class="kbd-chip">Ctrl+K</span>
           </button>
           <button class="icon-btn" id="voiceAssistantBtn" type="button" title="Gemini Sesli Asistan">
             <i data-lucide="mic"></i>
@@ -193,6 +201,7 @@
   <!-- NEXUS Core & Modules -->
   <script src="./assets/js/provinces.js" defer></script>
   <script src="./assets/js/database.js" defer></script>
+  <script src="./assets/js/supabase-sync.js" defer></script>
   <script src="./assets/js/app.js" defer></script>
   <script src="./assets/js/news.js" defer></script>
   <script src="./assets/js/assistant.js" defer></script>
@@ -203,6 +212,7 @@
   <script src="./assets/js/home.js" defer></script>
   <script src="./assets/js/vehicle.js" defer></script>
   <script src="./assets/js/notes.js" defer></script>
+  <script src="./assets/js/documents.js" defer></script>
   <script src="./assets/js/network.js" defer></script>
   <script src="./assets/js/settings.js" defer></script>
 </body>

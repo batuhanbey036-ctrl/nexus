@@ -32,7 +32,8 @@
     'notes',
     'reminders',
     'customWidgets',
-    'devices'
+    'devices',
+    'documents'
   ];
 
   const DEFAULT_WIDGET_ORDER = [
@@ -58,6 +59,7 @@
     longitude: 28.9784,
     colorMode: 'dark',
     accentTheme: 'cyan',
+    reducedMotion: false,
     uiScale: 'auto',
     widgetOrder: DEFAULT_WIDGET_ORDER.slice(),
     hiddenWidgets: [],
@@ -70,6 +72,8 @@
     geminiApiKey: '',
     geminiModel: 'gemini-2.5-flash',
     gmailClientId: '',
+    supabaseUrl: '',
+    supabaseAnonKey: '',
     bridgeUrl: 'http://localhost:8787',
     apiBaseUrl: '',
     sidebarCollapsed: false
@@ -598,6 +602,38 @@
           supportsPowerOff: false,
           supportsScreen: false,
           notes: 'Mobil istemci (Demo)'
+        }
+      ],
+      documents: [
+        {
+          id: 'doc_1',
+          title: 'Pasaport (Bordo)',
+          category: 'Kimlik & Resmi',
+          docNumber: 'U12345678',
+          issueDate: isoDateOffset(-900),
+          expiryDate: isoDateOffset(920),
+          tags: ['seyahat', 'resmi'],
+          notes: 'Demo belge kaydı. Geçerlilik bitiş tarihini takip eder.'
+        },
+        {
+          id: 'doc_2',
+          title: 'Ev Kira Sözleşmesi',
+          category: 'Sözleşme',
+          docNumber: 'KIRA-2026',
+          issueDate: isoDateOffset(-210),
+          expiryDate: isoDateOffset(155),
+          tags: ['ev', 'kira'],
+          notes: 'Yıllık yenileme ve TÜFE oranı notları'
+        },
+        {
+          id: 'doc_3',
+          title: 'Araç Kasko Poliçesi',
+          category: 'Sigorta',
+          docNumber: 'POL-889412',
+          issueDate: isoDateOffset(-300),
+          expiryDate: isoDateOffset(64),
+          tags: ['araç', 'sigorta'],
+          notes: 'Anadolu Sigorta genişletilmiş kasko'
         }
       ]
     };
